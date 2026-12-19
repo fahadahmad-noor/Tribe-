@@ -2,7 +2,7 @@
  * Server-side sport configuration map.
  * Defines allowed matchFormat values per sport for validation.
  */
-const sportConfig = {
+export const sportConfig = {
   Football:    { type: 'variable', min: 3, max: 11, label: 'X-a-side' },
   Cricket:     { type: 'variable', min: 5, max: 11, label: 'X-a-side' },
   Basketball:  { type: 'fixed-set', allowed: [1, 3, 5], labels: { 1: '1v1', 3: '3v3', 5: '5v5' } },
@@ -14,16 +14,16 @@ const sportConfig = {
   TableTennis: { type: 'fixed-set', allowed: [1, 2], labels: { 1: 'Singles', 2: 'Doubles' } },
 };
 
-const SUPPORTED_SPORTS = Object.keys(sportConfig);
+export const SUPPORTED_SPORTS = Object.keys(sportConfig);
 
 /**
  * Validate that a matchFormat is valid for a given sport.
  * @returns {boolean}
  */
-const isValidFormat = (sport, matchFormat) => {
+export const isValidFormat = (sport, matchFormat) => {
   const config = sportConfig[sport];
   if (!config) return false;
-  
+
   if (config.type === 'variable') {
     return Number.isInteger(matchFormat) && matchFormat >= config.min && matchFormat <= config.max;
   }
@@ -36,14 +36,12 @@ const isValidFormat = (sport, matchFormat) => {
 /**
  * Get the display label for a sport+format combination.
  */
-const getFormatLabel = (sport, matchFormat) => {
+export const getFormatLabel = (sport, matchFormat) => {
   const config = sportConfig[sport];
   if (!config) return `${matchFormat}`;
-  
+
   if (config.type === 'variable') {
     return `${matchFormat}-a-side`;
   }
   return config.labels?.[matchFormat] || `${matchFormat}`;
 };
-
-module.exports = { sportConfig, SUPPORTED_SPORTS, isValidFormat, getFormatLabel };

@@ -15,6 +15,7 @@ import challengeRoutes from './routes/challenge.routes.js';
 import tournamentRoutes from './routes/tournament.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import geoRoutes from './routes/geo.routes.js';
+import notificationRoutes from './routes/notification.routes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -37,6 +38,7 @@ app.use('/api/challenges', challengeRoutes);
 app.use('/api/tournaments', tournamentRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/geo', geoRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 app.use((err, _req, res, _next) => {
   console.error(err);

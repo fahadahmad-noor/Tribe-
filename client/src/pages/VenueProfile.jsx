@@ -6,11 +6,37 @@ import MapEmbed from '../components/ui/MapEmbed';
 const VenueProfile = () => {
   const { id } = useParams();
   const [venue, setVenue] = useState(null);
+  const [slots, setSlots] = useState([]);
+  const [bookingId, setBookingId] = useState('');
+  const [bookedMsg, setBookedMsg] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.get(`/venues/${id}`).then(r => setVenue(r.data.venue)).catch(console.error).finally(() => setLoading(false));
+    Promise.all([
+      api.get(`/venues/${id}`),
+      api.get(`/venues/${id}/slots`, { params: { status: 'AVAILABLE' } }),
+    ])
+      .then(([vRes, sRes]) => {
+        setVenue(vRes.data.venue);
+        setSlots(sRes.data.slots || []);
+      })
+      .catch(console.error)
+      .finally(() => setLoading(false));
   }, [id]);
+
+  const handleBookSlot = async (slotId) => {
+    setBookingId(slotId);
+    setBookedMsg('');
+    try {
+      await api.post(`/venues/${id}/slots/${slotId}/book`);
+      setSlots(prev => prev.filter(s => s._id !== slotId));
+      setBookedMsg('Slot booked successfully!');
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to book slot');
+    } finally {
+      setBookingId('');
+    }
+  };
 
   if (loading) return <div className="page container"><div className="skeleton skeleton-card mt-6" /></div>;
   if (!venue) return <div className="page container"><h2>Venue not found</h2></div>;
@@ -43,6 +69,34 @@ const VenueProfile = () => {
             </div>
           ))}
         </div>
+
+        <h2 className="mb-4">Available Time Slots ({slots.length})</h2>
+        {bookedMsg && <p className="text-sm mb-3" style={{ color: 'var(--accent-secondary)', fontWeight: 600 }}>{bookedMsg}</p>}
+        {slots.length === 0 ? (
+          <div className="card card-body mb-6 text-muted">No upcoming slots available right now.</div>
+        ) : (
+          <div className="flex flex-col gap-2 mb-6">
+            {slots.slice(0, 12).map(s => (
+              <div key={s._id} className="card card-body flex items-center justify-between gap-3" style={{ padding: 'var(--space-3) var(--space-4)' }}>
+                <div>
+                  <span className="font-semibold">{s.pitchName}</span>
+                  <span className="text-sm text-secondary ml-3">
+                    {new Date(s.startTime).toLocaleDateString()} · {new Date(s.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – {new Date(s.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                </div>
+                {venue.verificationStatus === 'VERIFIED' && (
+                  <button
+                    className="btn btn-primary btn-sm"
+                    disabled={bookingId === s._id}
+                    onClick={() => handleBookSlot(s._id)}
+                  >
+                    {bookingId === s._id ? 'Booking...' : venue.bookingMode === 'REQUEST' ? 'Request Slot' : 'Book Slot'}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
 
         <div className="card card-body">
           <h3>Contact</h3>

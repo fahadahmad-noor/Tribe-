@@ -1,11 +1,11 @@
-require('dotenv').config();
-const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
-const User = require('../src/models/User');
-const Lobby = require('../src/models/Lobby');
-const Squad = require('../src/models/Squad');
-const Venue = require('../src/models/Venue');
-const TimeSlot = require('../src/models/TimeSlot');
+import 'dotenv/config';
+import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
+import User from '../src/models/User.js';
+import Lobby from '../src/models/Lobby.js';
+import Squad from '../src/models/Squad.js';
+import Venue from '../src/models/Venue.js';
+import TimeSlot from '../src/models/TimeSlot.js';
 
 const seed = async () => {
   await mongoose.connect(process.env.MONGO_URI);

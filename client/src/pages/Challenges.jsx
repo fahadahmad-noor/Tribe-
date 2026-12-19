@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 
 const Challenges = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [challenges, setChallenges] = useState([]);
   const [loading, setLoading] = useState(true);
   const [mySquads, setMySquads] = useState([]);
@@ -25,7 +26,9 @@ const Challenges = () => {
     try {
       const res = await api.patch(`/challenges/${challengeId}/accept`, { squadId });
       setChallenges(prev => prev.map(c => c._id === challengeId ? { ...c, status: 'ACCEPTED' } : c));
-      alert('Challenge accepted! Lobby created.');
+      if (res.data.lobby?._id) {
+        navigate(`/lobby/${res.data.lobby._id}`);
+      }
     } catch (err) { alert(err.response?.data?.error || 'Failed'); }
   };
 

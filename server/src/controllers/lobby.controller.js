@@ -3,7 +3,10 @@ import Lobby from '../models/Lobby.js';
 import User from '../models/User.js';
 import Notification from '../models/Notification.js';
 import JoinRequest from '../models/JoinRequest.js';
+import Message from '../models/Message.js';
+import { isValidFormat } from '../config/sportConfig.js';
 import { getRedis, isRedisAvailable } from '../config/redis.js';
+import { sendRingerAlert } from '../jobs/ringerAlert.job.js';
 
 const LOBBY_CACHE_TTL = 30; // seconds
 
@@ -18,7 +21,7 @@ function buildCacheKey(query) {
 /**
  * Bust all lobby list cache keys.
  */
-async function bustLobbyCache() {
+export async function bustLobbyCache() {
   try {
     if (!(await isRedisAvailable())) return;
     const redis = getRedis();
@@ -167,22 +170,37 @@ export async function createLobby(req, res) {
     if (!sport || !matchFormat || !dateTime || totalSlots == null) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
+    const formatNum = Number(matchFormat);
+    if (!isValidFormat(sport, formatNum)) {
+      return res.status(400).json({ error: `Invalid match format for ${sport}` });
+    }
+    const slotsNum = Number(totalSlots);
+    if (!Number.isInteger(slotsNum) || slotsNum < 1 || slotsNum > 30) {
+      return res.status(400).json({ error: 'Total slots must be between 1 and 30' });
+    }
+    const matchDate = new Date(dateTime);
+    if (Number.isNaN(matchDate.getTime())) {
+      return res.status(400).json({ error: 'Invalid dateTime' });
+    }
+    const expiresAt = new Date(matchDate.getTime() + 2 * 60 * 60 * 1000);
     const coords = location?.coordinates;
     const lng = Array.isArray(coords) ? Number(coords[0]) : 0;
     const lat = Array.isArray(coords) ? Number(coords[1]) : 0;
     const lobby = await Lobby.create({
       sport,
-      matchFormat,
+      matchFormat: formatNum,
       location: {
         type: 'Point',
         coordinates: [lng, lat],
         address: location?.address || '',
         city: location?.city || '',
         country: location?.country || '',
+        venueId: location?.venueId && mongoose.isValidObjectId(location.venueId) ? location.venueId : null,
       },
-      dateTime: new Date(dateTime),
-      totalSlots: Number(totalSlots),
-      openSlots: Number(totalSlots),
+      dateTime: matchDate,
+      expiresAt,
+      totalSlots: slotsNum,
+      openSlots: slotsNum,
       description: description || '',
       organizerId: req.userId,
       confirmedPlayerIds: [req.userId],
@@ -193,6 +211,11 @@ export async function createLobby(req, res) {
       .populate('confirmedPlayerIds', 'name avatarUrl');
     emitFeed(io, 'lobby_created', populated.toObject());
     await bustLobbyCache();
+    if (await isRedisAvailable()) {
+      sendRingerAlert(lobby._id.toString()).catch((err) => {
+        console.warn('⚠️  Ringer alert enqueue failed:', err?.message);
+      });
+    }
     return res.status(201).json({ lobby: populated });
   } catch (e) {
     console.error(e);

@@ -16,11 +16,12 @@ export const startWorker = (io) => {
   const worker = new Worker(QUEUE_NAME, async (job) => {
     const { lobbyId, requestId } = job.data;
     const request = await JoinRequest.findById(requestId);
-    if (!request || request.status !== 'PENDING') {
-      // User didn't accept in time, promote next
-      if (request) { request.status = 'EXPIRED'; await request.save(); }
+    if (request && request.status === 'PENDING') {
+      // User didn't accept within the 5-minute window — expire and promote next
+      request.status = 'EXPIRED';
+      await request.save();
+      io?.to(`lobby:${lobbyId}`).emit('waitlist_updated');
       await promoteNext(lobbyId, io);
-      return;
     }
   }, { connection: getRedis() });
 

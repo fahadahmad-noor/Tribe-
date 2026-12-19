@@ -37,7 +37,7 @@ const LobbyDetail = () => {
   // My position in waitlist
   const myWaitlistEntry = waitlist.find(w => w.isMe);
   const isOnWaitlist = myRequest?.type === 'WAITLIST' && myRequest?.status === 'PENDING';
-  const isPromoted = myRequest?.type === 'WAITLIST' && myRequest?.status === 'APPROVED';
+  const canReRequest = !myRequest || ['CANCELLED', 'DROPPED_OUT', 'REJECTED', 'EXPIRED'].includes(myRequest.status);
 
   // ── Fetch waitlist ───────────────────────────────────────────────
   const fetchWaitlist = useCallback(async () => {
@@ -78,7 +78,7 @@ const LobbyDetail = () => {
       try {
         const res = await api.get(`/requests/lobby/${id}/my-request`);
         setMyRequest(res.data.request || null);
-      } catch (e) { /* ignore */ }
+      } catch { /* ignore */ }
     };
     if (id && user?._id) checkRequest();
   }, [id, user?._id]);
@@ -102,7 +102,7 @@ const LobbyDetail = () => {
       }
       setChatHasMore(res.data.hasMore || false);
       setChatCursor(res.data.nextCursor || null);
-    } catch (e) { /* not a member */ }
+    } catch { /* not a member */ }
     finally { setChatLoading(false); }
   }, [id]);
 
@@ -127,7 +127,12 @@ const LobbyDetail = () => {
     socket.on('lobby_completed', () => setLobby(prev => prev ? { ...prev, status: 'COMPLETED' } : prev));
     socket.on('request_received', (req) => setRequests(prev => [...prev, req]));
     socket.on('player_dropped', (data) => {
-      setLobby(prev => prev ? { ...prev, openSlots: data.openSlots, status: data.status } : prev);
+      setLobby(prev => prev ? {
+        ...prev,
+        openSlots: data.openSlots,
+        status: data.status,
+        confirmedPlayerIds: data.confirmedPlayerIds || prev.confirmedPlayerIds,
+      } : prev);
     });
     socket.on('lobby_message', (msg) => {
       setChatMessages(prev => [...prev.filter(m => m._id !== msg._id), msg]);
@@ -164,8 +169,9 @@ const LobbyDetail = () => {
   const handleAcceptPromotion = async () => {
     if (!myRequest) return;
     try {
-      await api.patch(`/requests/request/${myRequest._id}/accept`);
+      const res = await api.patch(`/requests/request/${myRequest._id}/accept`);
       setMyRequest(prev => ({ ...prev, status: 'APPROVED', type: 'WAITLIST' }));
+      if (res.data.lobby) setLobby(res.data.lobby);
       fetchWaitlist();
     } catch (err) { alert(err.response?.data?.error || 'Failed to accept'); }
   };
@@ -190,6 +196,12 @@ const LobbyDetail = () => {
     try {
       await api.patch(`/requests/request/${myRequest._id}/dropout`);
       setMyRequest(prev => ({ ...prev, status: 'DROPPED_OUT' }));
+      setLobby(prev => prev ? {
+        ...prev,
+        openSlots: prev.openSlots + 1,
+        status: prev.status === 'LOCKED' ? 'OPEN' : prev.status,
+        confirmedPlayerIds: (prev.confirmedPlayerIds || []).filter(p => (p._id || p) !== user?._id),
+      } : prev);
     } catch { alert('Failed'); }
   };
 
@@ -434,22 +446,22 @@ const LobbyDetail = () => {
             <div className="card card-body">
               <h3 className="mb-4">Actions</h3>
 
-              {/* ── Non-organizer, not confirmed, no request ── */}
-              {!isOrganizer && !isConfirmed && !myRequest && lobby.status === 'OPEN' && (
+              {/* ── Non-organizer, not confirmed, can request ── */}
+              {!isOrganizer && !isConfirmed && canReRequest && lobby.status === 'OPEN' && (
                 <button className="btn btn-primary w-full" onClick={handleJoinRequest} id="join-request-btn">
                   Request to Join
                 </button>
               )}
 
               {/* ── Lobby full, can join waitlist ── */}
-              {!isOrganizer && !isConfirmed && !myRequest && lobby.status === 'LOCKED' && (
+              {!isOrganizer && !isConfirmed && canReRequest && lobby.status === 'LOCKED' && (
                 <button className="btn btn-outline w-full" onClick={handleJoinWaitlist} id="join-waitlist-btn">
                   ⏳ Join Waitlist
                 </button>
               )}
 
               {/* ── My request status ── */}
-              {myRequest && !isPromoted && (
+              {myRequest && (
                 <div className="my-request-status">
                   <p className="text-sm mb-2">
                     Your status: <span className={`badge badge-${myRequest.status.toLowerCase()}`}>{myRequest.status}</span>
@@ -459,7 +471,7 @@ const LobbyDetail = () => {
                       📍 You are <strong>#{myWaitlistEntry.position}</strong> in queue
                     </p>
                   )}
-                  {myRequest.status === 'APPROVED' && myRequest.type === 'JOIN' && (
+                  {myRequest.status === 'APPROVED' && (
                     <button className="btn btn-danger btn-sm w-full mt-2" onClick={handleDropout}>Leave Match</button>
                   )}
                   {(myRequest.status === 'PENDING') && (
@@ -471,7 +483,7 @@ const LobbyDetail = () => {
               )}
 
               {/* ── Waitlist promotion: user was notified, can accept ── */}
-              {isOnWaitlist && myWaitlistEntry?.position === 1 && (
+              {isOnWaitlist && myWaitlistEntry?.position === 1 && lobby.openSlots > 0 && (
                 <div className="promotion-banner">
                   <p className="font-semibold text-sm mb-2">🎉 A slot opened up!</p>
                   <p className="text-xs text-muted mb-3">You are #1 — accept within 5 minutes.</p>

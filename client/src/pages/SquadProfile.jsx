@@ -1,16 +1,20 @@
 import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 
 const SquadProfile = () => {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [squad, setSquad] = useState(null);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [addEmail, setAddEmail] = useState('');
   const [addingUser, setAddingUser] = useState(false);
+  const [challengeOpen, setChallengeOpen] = useState(false);
+  const [challengeForm, setChallengeForm] = useState({ proposedDate: '', matchFormat: 5, message: '' });
+  const [postingChallenge, setPostingChallenge] = useState(false);
 
   const isCaptain = squad?.captainId?._id === user?._id;
   const isMember = squad?.roster?.some(r => (r._id || r) === user?._id);
@@ -47,15 +51,35 @@ const SquadProfile = () => {
     try {
       const res = await api.delete(`/squads/${id}/members/${userId}`);
       setSquad(res.data.squad);
-    } catch (err) { alert('Failed to remove'); }
+    } catch { alert('Failed to remove'); }
   };
 
   const handleLeaveSquad = async () => {
     if (!confirm('Are you sure you want to leave the squad?')) return;
     try {
       await api.post(`/squads/${id}/leave`);
-      window.location.href = '/squads';
-    } catch (err) { alert('Failed to leave'); }
+      navigate('/squads');
+    } catch { alert('Failed to leave'); }
+  };
+
+  const handlePostChallenge = async (e) => {
+    e.preventDefault();
+    setPostingChallenge(true);
+    try {
+      await api.post('/challenges', {
+        squadId: id,
+        proposedDate: challengeForm.proposedDate || undefined,
+        matchFormat: Number(challengeForm.matchFormat) || 5,
+        message: challengeForm.message,
+      });
+      setChallengeOpen(false);
+      setChallengeForm({ proposedDate: '', matchFormat: 5, message: '' });
+      navigate('/challenges');
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to post challenge');
+    } finally {
+      setPostingChallenge(false);
+    }
   };
 
   if (loading) return <div className="page container"><div className="skeleton skeleton-card mt-6" /></div>;
@@ -74,6 +98,31 @@ const SquadProfile = () => {
             </div>
           </div>
           {squad.description && <p className="text-secondary">{squad.description}</p>}
+          {isCaptain && (
+            <div className="mt-4">
+              <button className="btn btn-outline btn-sm" onClick={() => setChallengeOpen(v => !v)}>
+                {challengeOpen ? 'Cancel Challenge' : '⚔️ Post Squad Challenge'}
+              </button>
+              {challengeOpen && (
+                <form className="flex flex-col gap-3 mt-4" onSubmit={handlePostChallenge}>
+                  <div className="flex gap-3">
+                    <div className="input-group flex-1">
+                      <label className="input-label">Proposed Date & Time</label>
+                      <input type="datetime-local" className="input" value={challengeForm.proposedDate} onChange={e => setChallengeForm({ ...challengeForm, proposedDate: e.target.value })} />
+                    </div>
+                    <div className="input-group" style={{ width: 140 }}>
+                      <label className="input-label">Format (-a-side)</label>
+                      <input type="number" className="input" min="1" max="11" value={challengeForm.matchFormat} onChange={e => setChallengeForm({ ...challengeForm, matchFormat: e.target.value })} />
+                    </div>
+                  </div>
+                  <input type="text" className="input" placeholder="Challenge message (e.g. Friendly 5v5 at F-7)" value={challengeForm.message} onChange={e => setChallengeForm({ ...challengeForm, message: e.target.value })} maxLength={200} />
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={postingChallenge}>
+                    {postingChallenge ? 'Posting...' : 'Publish Open Challenge'}
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex justify-between items-center mb-4">

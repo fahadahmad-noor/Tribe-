@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useSocket } from '../../context/SocketContext';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import NotificationDropdown from '../notifications/NotificationDropdown';
 import './Navbar.css';
 
@@ -33,6 +33,7 @@ const Navbar = () => {
             <Link to="/squads" className="nav-link">Squads</Link>
             <Link to="/venues" className="nav-link">Venues</Link>
             <Link to="/challenges" className="nav-link">Challenges</Link>
+            <Link to="/tournaments" className="nav-link">Tournaments</Link>
           </div>
           )}
 

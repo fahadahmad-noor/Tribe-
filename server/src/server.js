@@ -1,8 +1,8 @@
 import 'dotenv/config';
 import http from 'http';
-import { Server } from 'socket.io';
 import app from './app.js';
 import { connectDb } from './config/db.js';
+import { setupSocket } from './config/socket.js';
 import { attachSocketIO } from './socket/handlers.js';
 import { ensureUploadsDir } from './controllers/user.controller.js';
 import { isRedisAvailable, getRedis } from './config/redis.js';
@@ -52,9 +52,7 @@ async function startJobs(io) {
 async function main() {
   await connectDb();
   const server = http.createServer(app);
-  const io = new Server(server, {
-    cors: { origin: clientOrigin, credentials: true },
-  });
+  const io = await setupSocket(server);
   app.set('io', io);
   attachSocketIO(io);
 

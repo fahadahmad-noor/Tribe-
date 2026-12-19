@@ -53,12 +53,14 @@ const NotificationDropdown = () => {
 
   const markRead = (id) => {
     socket?.emit('mark_notification_read', id);
+    api.patch(`/notifications/${id}/read`).catch(() => {});
     setNotifications(prev => prev.map(n => n._id === id ? { ...n, isRead: true } : n));
     setUnreadCount(prev => Math.max(0, prev - 1));
   };
 
   const markAllRead = () => {
     socket?.emit('mark_all_notifications_read');
+    api.patch('/notifications/read-all').catch(() => {});
     setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
     setUnreadCount(0);
   };

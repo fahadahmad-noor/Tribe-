@@ -21,6 +21,7 @@ import VenueProfile from './pages/VenueProfile';
 import VenueApply from './pages/VenueApply';
 import VenueDashboard from './pages/VenueDashboard';
 import Challenges from './pages/Challenges';
+import Tournaments from './pages/Tournaments';
 import Messages from './pages/Messages';
 import MatchHistory from './pages/MatchHistory';
 import NotFound from './pages/NotFound';
@@ -102,6 +103,7 @@ function App() {
                 <Route path="/venue/:id" element={<ProtectedRoute><VenueProfile /></ProtectedRoute>} />
                 <Route path="/venue/dashboard" element={<ProtectedRoute roles={['venue_owner']}><VenueDashboard /></ProtectedRoute>} />
                 <Route path="/challenges" element={<ProtectedRoute><Challenges /></ProtectedRoute>} />
+                <Route path="/tournaments" element={<ProtectedRoute><Tournaments /></ProtectedRoute>} />
 
                 {/* 404 */}
                 <Route path="*" element={<NotFound />} />

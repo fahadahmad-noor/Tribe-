@@ -24,6 +24,7 @@ const venueSchema = new mongoose.Schema(
     description: { type: String, default: '' },
     contactPhone: { type: String, default: '' },
     contactEmail: { type: String, default: '' },
+    bookingMode: { type: String, enum: ['INSTANT', 'REQUEST'], default: 'INSTANT' },
     verificationStatus: { type: String, enum: ['PENDING', 'VERIFIED', 'REJECTED'], default: 'PENDING' },
   },
   { timestamps: true }

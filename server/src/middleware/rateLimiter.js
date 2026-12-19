@@ -1,7 +1,7 @@
-const rateLimit = require('express-rate-limit');
+import rateLimit from 'express-rate-limit';
 
 // Auth endpoints: 10 requests/minute per IP
-const authLimiter = rateLimit({
+export const authLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 10,
   message: { error: 'Too many authentication attempts. Try again in a minute.' },
@@ -10,7 +10,7 @@ const authLimiter = rateLimit({
 });
 
 // Join request submission: 5 requests/minute per user
-const joinLimiter = rateLimit({
+export const joinLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 5,
   keyGenerator: (req) => req.userId?.toString() || req.ip,
@@ -20,7 +20,7 @@ const joinLimiter = rateLimit({
 });
 
 // Lobby creation: 3 requests/hour per user
-const lobbyCreateLimiter = rateLimit({
+export const lobbyCreateLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 3,
   keyGenerator: (req) => req.userId?.toString() || req.ip,
@@ -30,7 +30,7 @@ const lobbyCreateLimiter = rateLimit({
 });
 
 // Venue booking: 5 requests/hour per user
-const bookingLimiter = rateLimit({
+export const bookingLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 5,
   keyGenerator: (req) => req.userId?.toString() || req.ip,
@@ -40,7 +40,7 @@ const bookingLimiter = rateLimit({
 });
 
 // Chat messages: 30 messages/minute per user
-const chatLimiter = rateLimit({
+export const chatLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 30,
   keyGenerator: (req) => req.userId?.toString() || req.ip,
@@ -50,12 +50,10 @@ const chatLimiter = rateLimit({
 });
 
 // General API: 100 requests/minute per user
-const generalLimiter = rateLimit({
+export const generalLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 100,
   message: { error: 'Rate limit exceeded.' },
   standardHeaders: true,
   legacyHeaders: false,
 });
-
-module.exports = { authLimiter, joinLimiter, lobbyCreateLimiter, bookingLimiter, chatLimiter, generalLimiter };
