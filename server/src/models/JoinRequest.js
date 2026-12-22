@@ -6,7 +6,7 @@ const joinRequestSchema = new mongoose.Schema(
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     status: {
       type: String,
-      enum: ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'DROPPED_OUT', 'WAITLIST'],
+      enum: ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'DROPPED_OUT', 'WAITLIST', 'EXPIRED'],
       default: 'PENDING',
     },
     type: { type: String, enum: ['JOIN', 'WAITLIST'], default: 'JOIN' },

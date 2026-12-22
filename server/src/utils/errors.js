@@ -1,4 +1,4 @@
-class AppError extends Error {
+export class AppError extends Error {
   constructor(message, statusCode) {
     super(message);
     this.statusCode = statusCode;
@@ -7,28 +7,26 @@ class AppError extends Error {
   }
 }
 
-class NotFoundError extends AppError {
+export class NotFoundError extends AppError {
   constructor(resource = 'Resource') {
     super(`${resource} not found`, 404);
   }
 }
 
-class ConflictError extends AppError {
+export class ConflictError extends AppError {
   constructor(message = 'Conflict') {
     super(message, 409);
   }
 }
 
-class ForbiddenError extends AppError {
+export class ForbiddenError extends AppError {
   constructor(message = 'Forbidden') {
     super(message, 403);
   }
 }
 
-class BadRequestError extends AppError {
+export class BadRequestError extends AppError {
   constructor(message = 'Bad request') {
     super(message, 400);
   }
 }
-
-module.exports = { AppError, NotFoundError, ConflictError, ForbiddenError, BadRequestError };

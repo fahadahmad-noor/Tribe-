@@ -1,19 +1,17 @@
-const { getIO } = require('../config/socket');
+import { getIO } from '../config/socket.js';
 
-const emitToLobby = (lobbyId, event, data) => {
-  try { getIO().to(`lobby:${lobbyId}`).emit(event, data); } catch (e) {}
+export const emitToLobby = (lobbyId, event, data) => {
+  try { getIO().to(`lobby:${lobbyId}`).emit(event, data); } catch {}
 };
 
-const emitToFeed = (event, data) => {
-  try { getIO().to('feed').emit(event, data); } catch (e) {}
+export const emitToFeed = (event, data) => {
+  try { getIO().to('feed').emit(event, data); } catch {}
 };
 
-const emitToUser = (userId, event, data) => {
-  try { getIO().to(`user:${userId}`).emit(event, data); } catch (e) {}
+export const emitToUser = (userId, event, data) => {
+  try { getIO().to(`user:${userId}`).emit(event, data); } catch {}
 };
 
-const emitToVenue = (venueId, event, data) => {
-  try { getIO().to(`venue:${venueId}`).emit(event, data); } catch (e) {}
+export const emitToVenue = (venueId, event, data) => {
+  try { getIO().to(`venue:${venueId}`).emit(event, data); } catch {}
 };
-
-module.exports = { emitToLobby, emitToFeed, emitToUser, emitToVenue };

@@ -1,11 +1,11 @@
-const { Server } = require('socket.io');
-const { createAdapter } = require('@socket.io/redis-adapter');
-const { getPub, getSub, isRedisAvailable } = require('./redis');
-const jwt = require('jsonwebtoken');
+import { Server } from 'socket.io';
+import { createAdapter } from '@socket.io/redis-adapter';
+import { getPub, getSub, isRedisAvailable } from './redis.js';
+import jwt from 'jsonwebtoken';
 
 let io = null;
 
-const setupSocket = async (httpServer) => {
+export const setupSocket = async (httpServer) => {
   io = new Server(httpServer, {
     cors: {
       origin: process.env.CLIENT_URL || 'http://localhost:5173',
@@ -38,22 +38,19 @@ const setupSocket = async (httpServer) => {
       return next(new Error('Authentication required'));
     }
     try {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      socket.userId = decoded.id;
+      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'dev_jwt_secret_change_me');
+      socket.userId = decoded.sub || decoded.id;
       socket.userRoles = decoded.roles;
       next();
-    } catch (err) {
+    } catch {
       next(new Error('Invalid token'));
     }
   });
 
-  console.log('✅ Socket.io initialized with Redis adapter');
   return io;
 };
 
-const getIO = () => {
+export const getIO = () => {
   if (!io) throw new Error('Socket.io not initialized');
   return io;
 };
-
-module.exports = { setupSocket, getIO };

@@ -3,6 +3,7 @@ import JoinRequest from '../models/JoinRequest.js';
 import Notification from '../models/Notification.js';
 import User from '../models/User.js';
 import { enqueuePromotion } from '../jobs/waitlistPromotion.job.js';
+import { bustLobbyCache } from './lobby.controller.js';
 
 async function populateLobby(id) {
   return Lobby.findById(id)
@@ -105,6 +106,7 @@ export async function acceptPromotion(req, res) {
     });
     io?.to(`lobby:${lobby._id}`).emit('waitlist_updated');
     io?.to('feed').emit('lobby_updated', populatedLobby.toObject());
+    await bustLobbyCache();
 
     return res.json({ ok: true, lobby: populatedLobby });
   } catch (e) {
@@ -119,11 +121,22 @@ export async function createJoinRequest(req, res) {
   const lobby = await Lobby.findById(req.params.lobbyId);
   if (!lobby || lobby.status !== 'OPEN') return res.status(400).json({ error: 'Lobby not open' });
   if (lobby.organizerId.toString() === req.userId) return res.status(400).json({ error: 'You are the organizer' });
+  if (lobby.confirmedPlayerIds.some(id => id.toString() === req.userId)) {
+    return res.status(400).json({ error: 'You are already in this lobby' });
+  }
   try {
-    const [request, requester] = await Promise.all([
-      JoinRequest.create({ lobbyId: lobby._id, userId: req.userId, status: 'PENDING', type: 'JOIN' }),
-      User.findById(req.userId).select('name').lean(),
-    ]);
+    let request = await JoinRequest.findOne({ lobbyId: lobby._id, userId: req.userId });
+    if (request) {
+      if (['PENDING', 'APPROVED'].includes(request.status)) {
+        return res.status(400).json({ error: 'Already requested' });
+      }
+      request.status = 'PENDING';
+      request.type = 'JOIN';
+      await request.save();
+    } else {
+      request = await JoinRequest.create({ lobbyId: lobby._id, userId: req.userId, status: 'PENDING', type: 'JOIN' });
+    }
+    const requester = await User.findById(req.userId).select('name').lean();
     const populated = await JoinRequest.findById(request._id)
       .populate('userId', 'name avatarUrl preferences skillLevel')
       .lean();
@@ -158,9 +171,19 @@ export async function createWaitlist(req, res) {
     return res.status(400).json({ error: 'You are already in this lobby' });
   }
   try {
-    const request = await JoinRequest.create({
-      lobbyId: lobby._id, userId: req.userId, status: 'PENDING', type: 'WAITLIST',
-    });
+    let request = await JoinRequest.findOne({ lobbyId: lobby._id, userId: req.userId });
+    if (request) {
+      if (request.status === 'PENDING' && request.type === 'WAITLIST') {
+        return res.status(400).json({ error: 'Already on waitlist' });
+      }
+      request.status = 'PENDING';
+      request.type = 'WAITLIST';
+      await request.save();
+    } else {
+      request = await JoinRequest.create({
+        lobbyId: lobby._id, userId: req.userId, status: 'PENDING', type: 'WAITLIST',
+      });
+    }
     const populated = await JoinRequest.findById(request._id)
       .populate('userId', 'name avatarUrl preferences skillLevel')
       .lean();
@@ -201,6 +224,7 @@ export async function approveRequest(req, res) {
     confirmedPlayerIds: populatedLobby.confirmedPlayerIds,
   });
   io?.to('feed').emit('lobby_updated', populatedLobby.toObject());
+  await bustLobbyCache();
 
   // 🔔 Notify requester they got approved
   await notify(io, {
@@ -267,8 +291,25 @@ export async function dropout(req, res) {
   request.status = 'DROPPED_OUT';
   await request.save();
 
-  io?.to(`lobby:${lobby._id}`).emit('player_dropped', { openSlots: lobby.openSlots, status: lobby.status });
-  io?.to('feed').emit('lobby_updated', lobby.toObject());
+  const populatedLobby = await populateLobby(lobby._id);
+  io?.to(`lobby:${lobby._id}`).emit('player_dropped', {
+    openSlots: populatedLobby.openSlots,
+    status: populatedLobby.status,
+    confirmedPlayerIds: populatedLobby.confirmedPlayerIds,
+  });
+  io?.to('feed').emit('lobby_updated', populatedLobby.toObject());
+  await bustLobbyCache();
+
+  // Notify organizer that a confirmed player dropped out
+  const dropper = await User.findById(req.userId).select('name').lean();
+  await notify(io, {
+    userId: lobby.organizerId.toString(),
+    type: 'ALERT',
+    title: `⚠️ ${dropper?.name || 'A player'} left your lobby`,
+    message: `A confirmed player dropped out of your ${lobby.sport} match (${lobby.openSlots} open slot${lobby.openSlots === 1 ? '' : 's'})`,
+    lobbyId: lobby._id,
+    metadata: { lobbyId: lobby._id },
+  });
 
   // 🔔 Notify #1 waitlist person a slot opened
   try {
